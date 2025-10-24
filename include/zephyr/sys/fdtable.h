@@ -69,6 +69,7 @@ typedef _ssize_t ssize_t;
 #endif
 #endif
 
+#include <stdio.h>
 #include <zephyr/fs/fs.h>
 
 #ifdef __cplusplus
@@ -383,6 +384,34 @@ int zvfs_unlink(const char *path);
  * @return 0 on success, -1 with errno set on error.
  */
 int zvfs_rename(const char *old, const char *newp);
+
+/**
+ * @brief Get pointer from file descriptor index.
+ *
+ * @param fd fdtable index
+ * @param mode required by POSIX, currently ignored
+ *
+ * @return file descriptor pointer, NULL with errno set on error.
+ */
+FILE *zvfs_fdopen(int fd, const char *mode);
+
+/**
+ * @brief Get file descriptor index from pointer.
+ *
+ * @param file pointer returned by @ref zvfs_fdopen
+ *
+ * @return >=0 (index) on success, -1 with errno set on error.
+ */
+int zvfs_fileno(FILE *file);
+
+/**
+ * @brief Change read/write position in file
+ *
+ * @param fd file descriptor index
+ * @param offset offset relative to whence
+ * @param whence mode of calculating final position from offset (see FS_SEEK_* in fs.h)
+ */
+off_t zvfs_lseek(int fd, off_t offset, int whence);
 
 #ifdef __cplusplus
 }
