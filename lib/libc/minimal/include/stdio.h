@@ -63,6 +63,7 @@ size_t fwrite(const void *ZRESTRICT ptr, size_t size, size_t nitems,
 FILE *fopen(const char *filename, const char *mode);
 int fclose(FILE *stream);
 int fputc(int c, FILE *stream);
+int rename(const char *old, const char *new);
 int remove(const char *path);
 #define putc(c, stream) fputc(c, stream)
 #define putchar(c) putc(c, stdout)
