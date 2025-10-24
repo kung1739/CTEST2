@@ -64,6 +64,7 @@ FILE *fopen(const char *filename, const char *mode);
 int fclose(FILE *stream);
 int fputc(int c, FILE *stream);
 int fseek(FILE *stream, long offset, int whence);
+long ftell(FILE *stream);
 int rename(const char *old, const char *new);
 int remove(const char *path);
 #define putc(c, stream) fputc(c, stream)
