@@ -786,6 +786,17 @@ struct adc_sequence {
 	 * ignore this flag.
 	 */
 	bool calibrate;
+
+#if defined(CONFIG_ADC_INJECTED_CHANNELS) || defined(__DOXYGEN__)
+	/**
+	 * Sample the sequence in injected mode.
+	 *
+	 * If true, the sequence will be sampled using the injected mode.
+	 *
+	 * @kconfig_dep{CONFIG_ADC_INJECTED_CHANNELS}
+	 */
+	bool injected_mode;
+#endif
 };
 
 struct adc_data_header {
