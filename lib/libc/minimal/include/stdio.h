@@ -63,6 +63,7 @@ size_t fwrite(const void *ZRESTRICT ptr, size_t size, size_t nitems,
 FILE *fopen(const char *filename, const char *mode);
 int fclose(FILE *stream);
 int feof(FILE *stream);
+int ferror(FILE *stream);
 int fputc(int c, FILE *stream);
 size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream);
 size_t fwrite(const void *ptr, size_t size, size_t nmemb, FILE *stream);
