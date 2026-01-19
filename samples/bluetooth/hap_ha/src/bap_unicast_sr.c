@@ -36,13 +36,11 @@ NET_BUF_POOL_FIXED_DEFINE(tx_pool, CONFIG_BT_ASCS_MAX_ASE_SRC_COUNT,
 #define AVAILABLE_SINK_CONTEXT  (BT_AUDIO_CONTEXT_TYPE_UNSPECIFIED | \
 				 BT_AUDIO_CONTEXT_TYPE_CONVERSATIONAL | \
 				 BT_AUDIO_CONTEXT_TYPE_MEDIA | \
-				 BT_AUDIO_CONTEXT_TYPE_GAME | \
 				 BT_AUDIO_CONTEXT_TYPE_INSTRUCTIONAL)
 
 #define AVAILABLE_SOURCE_CONTEXT (BT_AUDIO_CONTEXT_TYPE_UNSPECIFIED | \
 				  BT_AUDIO_CONTEXT_TYPE_CONVERSATIONAL | \
-				  BT_AUDIO_CONTEXT_TYPE_MEDIA | \
-				  BT_AUDIO_CONTEXT_TYPE_GAME)
+				  BT_AUDIO_CONTEXT_TYPE_MEDIA)
 
 static const struct bt_audio_codec_cap lc3_codec_cap = BT_AUDIO_CODEC_CAP_LC3(
 	BT_AUDIO_CODEC_CAP_FREQ_16KHZ | BT_AUDIO_CODEC_CAP_FREQ_24KHZ,
@@ -372,10 +370,24 @@ static void stream_enabled_cb(struct bt_bap_stream *stream)
 	/* The unicast server is responsible for starting sink ASEs after the
 	 * client has enabled them.
 	 */
-	const int err = bt_bap_stream_start(stream);
+	int err;
+	struct bt_bap_ep_info info;
 
+	err = bt_bap_ep_get_info(stream->ep, &info);
+	if (err) {
+		printk("Failed to get EP info for stream %p (err %d)\n", stream, err);
+		return;
+	}
+
+	if (info.dir != BT_AUDIO_DIR_SINK) {
+		printk("Stream %p is not a sink ASE (dir=%d); Not starting stream.\n",
+				stream, info.dir);
+		return;
+	}
+
+	err = bt_bap_stream_start(stream);
 	if (err != 0) {
-		printk("Failed to start stream %p: %d", stream, err);
+		printk("Failed to start stream %p: %d\n", stream, err);
 	}
 }
 
@@ -442,62 +454,66 @@ static int set_location(void)
 {
 	int err;
 
-	if (IS_ENABLED(CONFIG_BT_PAC_SRC_LOC)) {
-		if (IS_ENABLED(CONFIG_HAP_HA_HEARING_AID_BANDED)) {
-			/* HAP_d1.0r00; 3.7 BAP Unicast Server role requirements
-			 * A Banded Hearing Aid in the HA role shall set the
-			 * Front Left and the Front Right bits to a value of 0b1
-			 * in the Source Audio Locations characteristic value.
-			 */
+	/* HAP_d1.0r00 §3.7 (BAP Unicast Server role)
+	 * A Banded Hearing Aid in the HA role shall set the Front Left and
+	 * Front Right bits to 1 in the Audio Locations characteristic value.
+	 * For LEFT/RIGHT devices, set the appropriate single channel.
+	 */
+	if (IS_ENABLED(CONFIG_HAP_HA_HEARING_AID_BANDED)) {
+		/* BANDED: set both L+R */
+		if (IS_ENABLED(CONFIG_BT_PAC_SRC_LOC)) {
 			err = bt_pacs_set_location(BT_AUDIO_DIR_SOURCE,
-								(BT_AUDIO_LOCATION_FRONT_LEFT |
-								BT_AUDIO_LOCATION_FRONT_RIGHT));
+				BT_AUDIO_LOCATION_FRONT_LEFT |
+				BT_AUDIO_LOCATION_FRONT_RIGHT);
 			if (err != 0) {
 				printk("Failed to set source location (BANDED) (err %d)\n", err);
 				return err;
 			}
-		} else if (IS_ENABLED(CONFIG_HAP_HA_HEARING_AID_LEFT)) {
+		}
+
+		if (IS_ENABLED(CONFIG_BT_PAC_SNK_LOC)) {
+			err = bt_pacs_set_location(BT_AUDIO_DIR_SINK,
+				BT_AUDIO_LOCATION_FRONT_LEFT |
+				BT_AUDIO_LOCATION_FRONT_RIGHT);
+			if (err != 0) {
+				printk("Failed to set sink location (BANDED) (err %d)\n", err);
+				return err;
+			}
+		}
+	} else if (IS_ENABLED(CONFIG_HAP_HA_HEARING_AID_LEFT)) {
+		/* LEFT: set FL for both dirs (if enabled) */
+		if (IS_ENABLED(CONFIG_BT_PAC_SRC_LOC)) {
 			err = bt_pacs_set_location(BT_AUDIO_DIR_SOURCE,
-								BT_AUDIO_LOCATION_FRONT_LEFT);
+				BT_AUDIO_LOCATION_FRONT_LEFT);
 			if (err != 0) {
 				printk("Failed to set source location (LEFT) (err %d)\n", err);
 				return err;
 			}
-		} else {
+		}
+
+		if (IS_ENABLED(CONFIG_BT_PAC_SNK_LOC)) {
+			err = bt_pacs_set_location(BT_AUDIO_DIR_SINK,
+				BT_AUDIO_LOCATION_FRONT_LEFT);
+			if (err != 0) {
+				printk("Failed to set sink location (LEFT) (err %d)\n", err);
+				return err;
+			}
+		}
+
+	} else {
+		/* RIGHT (default): set FR for both dirs (if enabled) */
+		if (IS_ENABLED(CONFIG_BT_PAC_SRC_LOC)) {
 			err = bt_pacs_set_location(BT_AUDIO_DIR_SOURCE,
-								BT_AUDIO_LOCATION_FRONT_RIGHT);
+				BT_AUDIO_LOCATION_FRONT_RIGHT);
 			if (err != 0) {
 				printk("Failed to set source location (RIGHT) (err %d)\n", err);
 				return err;
 			}
 		}
-	}
 
-
-	if (IS_ENABLED(CONFIG_BT_PAC_SNK_LOC)) {
-		if (IS_ENABLED(CONFIG_HAP_HA_HEARING_AID_BANDED)) {
-			/* HAP_d1.0r00; 3.7 BAP Unicast Server role requirements
-			 * A Banded Hearing Aid in the HA role shall set the
-			 * Front Left and the Front Right bits to a value of 0b1
-			 * in the Sink Audio Locations characteristic value.
-			 */
+		if (IS_ENABLED(CONFIG_BT_PAC_SNK_LOC)) {
 			err = bt_pacs_set_location(BT_AUDIO_DIR_SINK,
-					     (BT_AUDIO_LOCATION_FRONT_LEFT |
-					      BT_AUDIO_LOCATION_FRONT_RIGHT));
-			if (err != 0) {
-				printk("Failed to set sink location (BANDED) (err %d)\n", err);
-				return err;
-			}
-		} else if (IS_ENABLED(CONFIG_HAP_HA_HEARING_AID_LEFT)) {
-			err = bt_pacs_set_location(BT_AUDIO_DIR_SINK,
-					     BT_AUDIO_LOCATION_FRONT_LEFT);
-			if (err != 0) {
-				printk("Failed to set sink location (LEFT) (err %d)\n", err);
-				return err;
-			}
-		} else {
-			bt_pacs_set_location(BT_AUDIO_DIR_SINK,
-					     BT_AUDIO_LOCATION_FRONT_RIGHT);
+				BT_AUDIO_LOCATION_FRONT_RIGHT);
 			if (err != 0) {
 				printk("Failed to set sink location (RIGHT) (err %d)\n", err);
 				return err;
@@ -506,47 +522,21 @@ static int set_location(void)
 	}
 
 	printk("Location successfully set\n");
-
 	return 0;
 }
 
-
-static int set_supported_contexts(void)
+static int set_contexts(void)
 {
 	int err;
 
 	if (IS_ENABLED(CONFIG_BT_PAC_SNK)) {
 		err = bt_pacs_set_supported_contexts(BT_AUDIO_DIR_SINK,
-						     AVAILABLE_SINK_CONTEXT);
+				AVAILABLE_SINK_CONTEXT);
 		if (err != 0) {
-			printk("Failed to set sink supported contexts (err %d)\n",
-			       err);
-
+			printk("Failed to set sink supported contexts (err %d)\n", err);
 			return err;
 		}
-	}
 
-	if (IS_ENABLED(CONFIG_BT_PAC_SRC)) {
-		err = bt_pacs_set_supported_contexts(BT_AUDIO_DIR_SOURCE,
-						     AVAILABLE_SOURCE_CONTEXT);
-		if (err != 0) {
-			printk("Failed to set source supported contexts (err %d)\n",
-			       err);
-
-			return err;
-		}
-	}
-
-	printk("Supported contexts successfully set\n");
-
-	return 0;
-}
-
-static int set_available_contexts(void)
-{
-	int err;
-
-	if (IS_ENABLED(CONFIG_BT_PAC_SNK)) {
 		err = bt_pacs_set_available_contexts(BT_AUDIO_DIR_SINK,
 						     AVAILABLE_SINK_CONTEXT);
 		if (err != 0) {
@@ -556,6 +546,13 @@ static int set_available_contexts(void)
 	}
 
 	if (IS_ENABLED(CONFIG_BT_PAC_SRC)) {
+		err = bt_pacs_set_supported_contexts(BT_AUDIO_DIR_SOURCE,
+						     AVAILABLE_SOURCE_CONTEXT);
+		if (err != 0) {
+			printk("Failed to set source supported contexts (err %d)\n", err);
+			return err;
+		}
+
 		err = bt_pacs_set_available_contexts(BT_AUDIO_DIR_SOURCE,
 						     AVAILABLE_SOURCE_CONTEXT);
 		if (err != 0) {
@@ -564,12 +561,12 @@ static int set_available_contexts(void)
 		}
 	}
 
-	printk("Available contexts successfully set\n");
+	printk("Supported & available contexts successfully set\n");
 	return 0;
 }
+
 int bap_unicast_sr_init(void)
 {
-
 	const struct bt_pacs_register_param pacs_param = {
 		.snk_pac = true,
 		.snk_loc = true,
@@ -588,7 +585,6 @@ int bap_unicast_sr_init(void)
 	bt_bap_unicast_server_register_cb(&unicast_server_cb);
 
 	bt_pacs_cap_register(BT_AUDIO_DIR_SINK, &cap_sink);
-	/* Set PACS Source Audio Locations */
 
 
 	if (IS_ENABLED(CONFIG_BT_ASCS_ASE_SRC)) {
@@ -601,17 +597,12 @@ int bap_unicast_sr_init(void)
 
 	err = set_location();
 	if (err != 0) {
-		return 0;
+		return err;
 	}
 
-	err = set_supported_contexts();
+	err = set_contexts();
 	if (err != 0) {
-		return 0;
-	}
-
-	err = set_available_contexts();
-	if (err != 0) {
-		return 0;
+		return err;
 	}
 
 	if (IS_ENABLED(CONFIG_BT_ASCS_ASE_SRC)) {
