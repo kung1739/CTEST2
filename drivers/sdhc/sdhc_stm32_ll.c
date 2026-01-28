@@ -1114,66 +1114,225 @@ void sdhc_stm32_ll_read_it(SDMMC_TypeDef *Instance, struct sdhc_stm32_data *dev_
 }
 
 /**
- * @brief SDIO interrupt handler
- *
- * This function handles SDIO interrupts. It checks for various flags including
- * DATAEND, DCRCFAIL, DTIMEOUT, RXOVERR, and TXUNDERR.
- *
- * For DMA transfers, it disables DMA and clears the data path after completion.
- * This is a simplified version that doesn't handle multi-part transfers or callbacks.
- * @param hsd Pointer to SDMMC handle
+ * @brief  Wrap up writing in non-blocking mode.
+ * @param Instance Pointer to SDMMC register base
+ * @param dev_data Pointer to the STM32 SDHC data structure
+ * @retval None
  */
-void sdhc_stm32_ll_irq_handler(sdhc_stm32_ll_handle_t *hsd)
+void sdhc_stm32_ll_write_it(SDMMC_TypeDef *Instance, struct sdhc_stm32_data *dev_data)
 {
-	uint32_t flags;
-	uint32_t errorcode;
+	uint32_t count;
+	uint32_t data;
+	const uint8_t *tmp;
 
-	if (hsd == NULL) {
+	tmp = dev_data->pTxBuffPtr;
+
+	if (dev_data->TxXferSize >= SDMMC_FIFO_SIZE) {
+		/* Write data to SDMMC Tx FIFO */
+		for (count = 0U; count < (SDMMC_FIFO_SIZE / 4U); count++) {
+			data = UNALIGNED_GET((uint32_t *)tmp);
+			tmp += 4;
+			(void)SDMMC_WriteFIFO(Instance, &data);
+		}
+
+		dev_data->pTxBuffPtr = tmp;
+		dev_data->TxXferSize -= SDMMC_FIFO_SIZE;
+	}
+}
+
+/**
+ * @brief Check if multi-block transfer context
+ * @param context Current transfer context
+ * @return true if multi-block read or write
+ */
+static bool sdhc_stm32_ll_is_multi_block(uint32_t context)
+{
+	return ((context & SDMMC_CONTEXT_READ_MULTIPLE_BLOCK) != 0U) ||
+	       ((context & SDMMC_CONTEXT_WRITE_MULTIPLE_BLOCK) != 0U);
+}
+
+/**
+ * @brief Handle data end interrupt for IT mode
+ * @param Instance Pointer to SDMMC register base
+ * @param context Current transfer context
+ * @param data Pointer to the STM32 SDHC data structure
+ */
+static void sdhc_stm32_ll_handle_dataend_it(SDMMC_TypeDef *Instance, uint32_t context,
+					    struct sdhc_stm32_data *data)
+{
+	uint32_t errorstate;
+
+	/* Send CMD12 (stop transfer) only for SD memory multi-block operations */
+	if (!(data->is_sdio_transfer) && sdhc_stm32_ll_is_multi_block(context)) {
+		errorstate = SDMMC_CmdStopTransfer(Instance);
+		if (errorstate != SDMMC_ERROR_NONE) {
+			data->error_code |= errorstate;
+		}
+	}
+
+	__SDMMC_CLEAR_FLAG(Instance, SDMMC_STATIC_DATA_FLAGS);
+
+	data->State = SDMMC_STATE_READY;
+	data->Context = SDMMC_CONTEXT_NONE;
+	data->is_sdio_transfer = false;
+
+	LOG_DBG("SDMMC IT transfer completed");
+}
+
+/**
+ * @brief Handle data error interrupt
+ * @param Instance Pointer to SDMMC register base
+ * @param context Current transfer context
+ * @param data Pointer to the STM32 SDHC data structure
+ */
+static void sdhc_stm32_ll_handle_data_error_irq(SDMMC_TypeDef *Instance, uint32_t context,
+						struct sdhc_stm32_data *data)
+{
+	data->error_code |= sdhc_stm32_ll_check_data_errors(Instance);
+	__SDMMC_CLEAR_FLAG(Instance, SDMMC_STATIC_DATA_FLAGS);
+	sdhc_stm32_ll_disable_data_interrupts(Instance);
+
+	__SDMMC_CMDTRANS_DISABLE(Instance);
+	Instance->DCTRL |= SDMMC_DCTRL_FIFORST;
+	Instance->CMD |= SDMMC_CMD_CMDSTOP;
+	data->error_code |= SDMMC_CmdStopTransfer(Instance);
+	Instance->CMD &= ~(SDMMC_CMD_CMDSTOP);
+	__SDMMC_CLEAR_FLAG(Instance, SDMMC_FLAG_DABORT);
+
+	if ((context & SDMMC_CONTEXT_IT) != 0U) {
+		data->State = SDMMC_STATE_READY;
+		data->Context = SDMMC_CONTEXT_NONE;
+	} else if ((context & SDMMC_CONTEXT_DMA) != 0U) {
+		if (data->error_code != SDMMC_ERROR_NONE) {
+			__SDMMC_DISABLE_IT(Instance, SDMMC_IT_IDMABTC);
+			Instance->IDMACTRL = SDMMC_DISABLE_IDMA;
+			data->State = SDMMC_STATE_READY;
+		}
+	} else {
+		/* Nothing to do */
+	}
+}
+
+/**
+ * @brief  This function handles SD card interrupt request.
+ * @param Instance Pointer to SDMMC register base
+ * @param data Pointer to the STM32 SDHC data structure
+ * @retval None
+ */
+void sdhc_stm32_ll_irq_handler(SDMMC_TypeDef *Instance, struct sdhc_stm32_data *data)
+{
+	uint32_t context = data->Context;
+
+	/* Check for RX FIFO half full interrupt */
+	if ((__SDMMC_GET_FLAG(Instance, SDMMC_FLAG_RXFIFOHF) != RESET) &&
+	    ((context & SDMMC_CONTEXT_IT) != 0U)) {
+		sdhc_stm32_ll_read_it(Instance, data);
 		return;
 	}
 
-	/* Read interrupt flags */
-	flags = READ_REG(hsd->Instance->STA);
-
-	/* Check for data transfer completion */
-	if (READ_BIT(flags, SDMMC_FLAG_DATAEND) != 0U) {
-		__SDMMC_CLEAR_FLAG(hsd->Instance, SDMMC_FLAG_DATAEND);
-
-		hsd->State = SDMMC_STATE_READY;
-
-		/* Disable all data transfer interrupts */
-		sdhc_stm32_ll_disable_data_interrupts(hsd);
-		__SDMMC_CMDTRANS_DISABLE(hsd->Instance);
-
-		/* If DMA was used, clean up DMA configuration */
-		hsd->Instance->DLEN = 0;
-		hsd->Instance->IDMACTRL = SDMMC_DISABLE_IDMA;
-
-		/* Reset DCTRL register, preserving SDIOEN bit if it was set */
-		if ((hsd->Instance->DCTRL & SDMMC_DCTRL_SDIOEN) != 0U) {
-			hsd->Instance->DCTRL = SDMMC_DCTRL_SDIOEN;
-		} else {
-			hsd->Instance->DCTRL = 0U;
-		}
-
-		LOG_DBG("SDIO data transfer completed");
+	/* Check for TX FIFO half empty interrupt */
+	if ((__SDMMC_GET_FLAG(Instance, SDMMC_FLAG_TXFIFOHE) != RESET) &&
+	    ((context & SDMMC_CONTEXT_IT) != 0U)) {
+		sdhc_stm32_ll_write_it(Instance, data);
+		return;
 	}
 
-	/* Check for errors */
-	errorcode = sdhc_stm32_ll_check_data_errors(hsd);
-	if (errorcode != SDMMC_ERROR_NONE) {
-		hsd->ErrorCode |= errorcode;
+	/* Check for data end interrupt */
+	if (__SDMMC_GET_FLAG(Instance, SDMMC_FLAG_DATAEND) != RESET) {
+		__SDMMC_CLEAR_FLAG(Instance, SDMMC_FLAG_DATAEND);
 
-		/* Clear error flags */
-		__SDMMC_CLEAR_FLAG(hsd->Instance, SDMMC_FLAG_DCRCFAIL | SDMMC_FLAG_DTIMEOUT |
-							  SDMMC_FLAG_RXOVERR | SDMMC_FLAG_TXUNDERR);
+		/* SDIO interrupt handling */
+		if (data->is_sdio_transfer) {
+			/* Disable all data transfer interrupts */
+			sdhc_stm32_ll_disable_data_interrupts(Instance);
+			__SDMMC_CMDTRANS_DISABLE(Instance);
 
-		/* Disable interrupts */
-		sdhc_stm32_ll_disable_data_interrupts(hsd);
+			/* Clean up DMA configuration */
+			Instance->DLEN = 0;
+			Instance->IDMACTRL = SDMMC_DISABLE_IDMA;
 
-		hsd->State = SDMMC_STATE_READY;
+			/* Reset DCTRL register, preserving SDIOEN bit if set */
+			if ((Instance->DCTRL & SDMMC_DCTRL_SDIOEN) != 0U) {
+				Instance->DCTRL = SDMMC_DCTRL_SDIOEN;
+			} else {
+				Instance->DCTRL = 0U;
+			}
 
-		LOG_ERR("SDIO transfer error: 0x%x", hsd->ErrorCode);
+			data->State = SDMMC_STATE_READY;
+			data->Context = SDMMC_CONTEXT_NONE;
+			data->is_sdio_transfer = false;
+
+			LOG_DBG("SDIO data transfer completed");
+			return;
+		}
+
+		/* SD memory mode - use Context-based handling */
+		sdhc_stm32_ll_disable_data_interrupts(Instance);
+		__SDMMC_CMDTRANS_DISABLE(Instance);
+
+		if ((context & SDMMC_CONTEXT_IT) != 0U) {
+			sdhc_stm32_ll_handle_dataend_it(Instance, context, data);
+		} else if ((context & SDMMC_CONTEXT_DMA) != 0U) {
+			uint32_t errorstate;
+
+			/* Clean up DMA configuration */
+			Instance->DLEN = 0;
+			Instance->DCTRL = 0;
+			Instance->IDMACTRL = SDMMC_DISABLE_IDMA;
+
+			/*
+			 * Send CMD12 (stop transfer) for multi-block operations.
+			 * SD memory cards require CMD12 to stop multi-block transfers.
+			 */
+			if (sdhc_stm32_ll_is_multi_block(context)) {
+				errorstate = SDMMC_CmdStopTransfer(Instance);
+				if (errorstate != SDMMC_ERROR_NONE) {
+					data->error_code |= errorstate;
+				}
+			}
+
+			data->State = SDMMC_STATE_READY;
+			data->Context = SDMMC_CONTEXT_NONE;
+
+			LOG_DBG("SDMMC DMA transfer completed");
+		} else {
+			/* Nothing to do */
+		}
+		return;
+	}
+
+	/* Check for data error interrupts */
+	if (__SDMMC_GET_FLAG(Instance, SDMMC_FLAG_DCRCFAIL | SDMMC_FLAG_DTIMEOUT |
+					       SDMMC_FLAG_RXOVERR | SDMMC_FLAG_TXUNDERR) != RESET) {
+		/* SDIO-specific error handling */
+		if (data->is_sdio_transfer) {
+			data->error_code |= sdhc_stm32_ll_check_data_errors(Instance);
+
+			/* Clear error flags */
+			__SDMMC_CLEAR_FLAG(Instance, SDMMC_FLAG_DCRCFAIL | SDMMC_FLAG_DTIMEOUT |
+							     SDMMC_FLAG_RXOVERR |
+							     SDMMC_FLAG_TXUNDERR);
+
+			/* Disable interrupts */
+			sdhc_stm32_ll_disable_data_interrupts(Instance);
+
+			data->State = SDMMC_STATE_READY;
+			data->Context = SDMMC_CONTEXT_NONE;
+			data->is_sdio_transfer = false;
+
+			LOG_ERR("SDIO transfer error: 0x%x", data->error_code);
+			return;
+		}
+
+		/* SD memory error handling */
+		sdhc_stm32_ll_handle_data_error_irq(Instance, context, data);
+		return;
+	}
+
+	/* Check for IDMA buffer transfer complete interrupt */
+	if (__SDMMC_GET_FLAG(Instance, SDMMC_FLAG_IDMABTC) != RESET) {
+		__SDMMC_CLEAR_FLAG(Instance, SDMMC_FLAG_IDMABTC);
+		return;
 	}
 }
 

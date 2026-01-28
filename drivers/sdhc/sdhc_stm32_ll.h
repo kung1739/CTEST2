@@ -99,6 +99,7 @@ struct sdhc_stm32_data {
 	struct k_sem device_sync_sem; /* Sync between device communication messages */
 	void *sdio_dma_buf;           /* DMA buffer for SDIO/SDMMC data transfer */
 	SDMMC_InitTypeDef Init;       /* SD required parameters */
+	bool is_sdio_transfer;        /* Flag to indicate if current transfer is SDIO */
 };
 
 /**
