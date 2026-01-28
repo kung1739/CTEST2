@@ -454,6 +454,14 @@ config SKIP_BSS_CLEAR
 	  the responsibility for .bss zeroing in all possible scenarios
 	  (mind e.g. SW reset) is delegated to the external SW or HW.
 
+config NONZERO_SPINLOCK_SIZE
+	bool "The spinlock must have a non-zero size"
+	default n
+	help
+	  This option indicates that the spinlock structure must have a
+	  non-zero size (such as if used in an array). It is automatically
+	  selected when using C++.
+
 config BOOT_BANNER
 	bool "Boot banner"
 	default y
