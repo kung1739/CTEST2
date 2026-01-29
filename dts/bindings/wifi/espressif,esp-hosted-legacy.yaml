@@ -1,0 +1,8 @@
+# Copyright (c) 2025 Arduino SA
+# SPDX-License-Identifier: Apache-2.0
+
+description: Espressif ESP-Hosted WiFi with legacy (<= v0.0.5) firmware
+
+compatible: "espressif,esp-hosted-legacy"
+
+include: espressif,esp-hosted.yaml

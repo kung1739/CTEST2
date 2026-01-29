@@ -16,8 +16,6 @@
 #include <zephyr/net/wifi_nm.h>
 #include <zephyr/net/conn_mgr/connectivity_wifi_mgmt.h>
 
-#define DT_DRV_COMPAT espressif_esp_hosted
-
 #define ESP_HOSTED_MAC_ADDR_LEN (6)
 #define ESP_HOSTED_MAC_STR_LEN  (17)
 #define ESP_HOSTED_MAX_SSID_LEN (32)
