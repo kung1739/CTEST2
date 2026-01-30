@@ -60,6 +60,14 @@ struct gpio_bflb_bl61x_global_data_s {
 
 extern struct gpio_bflb_bl61x_global_data_s gpio_bflb_bl61x_global_data;
 
+#ifdef CONFIG_BFLB_WO
+void gpio_bflb_common_bflb_wo_isr(void);
+void gpio_bflb_common_init_bflb_wo(void);
+void gpio_bflb_common_config_internal(const struct device *dev,
+				      const gpio_pin_t pin, const gpio_flags_t flags,
+				      const uint8_t mode);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

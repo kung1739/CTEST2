@@ -387,6 +387,9 @@ int gpio_bflb_init(const struct device *dev)
 
 	/* Only do initialization once, this is functionally a single peripheral */
 	if (!gpio_bflb_bl61x_global_data.initialized) {
+#ifdef CONFIG_BFLB_WO
+		gpio_bflb_common_init_bflb_wo();
+#endif
 		cfg->irq_config_func(dev);
 		gpio_bflb_bl61x_global_data.initialized = true;
 	}
@@ -449,6 +452,17 @@ static DEVICE_API(gpio, gpio_bflb_api) = {
 #define GPIO_BFLB_IRQ_DECL(n)							\
 	static void port_##n##_bflb_irq_config_func(const struct device *dev)
 
+#define GPIO_BFLB_IRQ_FUNC_IMPL_WO_IMPL(n)					\
+	IF_DISABLED(n, (							\
+		IRQ_CONNECT(DT_INST_IRQ_BY_NAME(n, fifo, irq),			\
+		DT_INST_IRQ_BY_NAME(n, fifo, priority),				\
+		gpio_bflb_common_bflb_wo_isr,					\
+		NULL, 0);))							\
+	irq_enable(DT_INST_IRQ_BY_NAME(n, fifo, irq));
+
+#define GPIO_BFLB_IRQ_FUNC_IMPL_WO(n) \
+	IF_ENABLED(CONFIG_BFLB_WO, (GPIO_BFLB_IRQ_FUNC_IMPL_WO_IMPL(n)))
+
 #define GPIO_BFLB_IRQ_FUNC(n)							\
 	static void port_##n##_bflb_irq_config_func(const struct device *dev)	\
 	{									\
@@ -461,6 +475,7 @@ static DEVICE_API(gpio, gpio_bflb_api) = {
 			    NULL, 0);))						\
 										\
 		irq_enable(DT_INST_IRQ_BY_NAME(n, gpio, irq));			\
+		GPIO_BFLB_IRQ_FUNC_IMPL_WO(n)					\
 	}
 
 #define GPIO_BFLB_INIT(n)							\
