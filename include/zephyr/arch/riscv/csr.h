@@ -261,34 +261,51 @@
 				  : "memory");		\
 	} while (0)
 
+#define csr_swap(csr, val)					\
+({								\
+	unsigned long __swv = (unsigned long)(val);		\
+	__asm__ volatile ("csrrw %0, " STRINGIFY(csr) ", %1"	\
+			  : "=r" (__swv) : "rK" (__swv)		\
+			  : "memory");				\
+	__swv;							\
+})
+
 #ifdef CONFIG_RISCV_ISA_EXT_SMCSRIND
 
-static inline unsigned long icsr_read(unsigned int index)
+static inline unsigned long micsr_read(unsigned int index)
 {
 	csr_write(MISELECT, index);
 	return csr_read(MIREG);
 }
 
-static inline void icsr_write(unsigned int index, unsigned long value)
+static inline void micsr_write(unsigned int index, unsigned long value)
 {
 	csr_write(MISELECT, index);
 	csr_write(MIREG, value);
 }
 
-static inline unsigned long icsr_read_set(unsigned int index, unsigned long mask)
+static inline void micsr_set(unsigned int index, unsigned long mask)
 {
-	unsigned long val = icsr_read(index);
-
-	icsr_write(index, val | mask);
-	return val;
+	csr_write(MISELECT, index);
+	csr_set(MIREG, mask);
 }
 
-static inline unsigned long icsr_read_clear(unsigned int index, unsigned long mask)
+static inline void micsr_clear(unsigned int index, unsigned long mask)
 {
-	unsigned long val = icsr_read(index);
+	csr_write(MISELECT, index);
+	csr_clear(MIREG, mask);
+}
 
-	icsr_write(index, val & ~mask);
-	return val;
+static inline unsigned long micsr_read_set(unsigned int index, unsigned long mask)
+{
+	csr_write(MISELECT, index);
+	return csr_read_set(MIREG, mask);
+}
+
+static inline unsigned long micsr_read_clear(unsigned int index, unsigned long mask)
+{
+	csr_write(MISELECT, index);
+	return csr_read_clear(MIREG, mask);
 }
 
 #endif /* CONFIG_RISCV_ISA_EXT_SMCSRIND */
