@@ -39,6 +39,11 @@ static int mcux_ccm_on(const struct device *dev,
 		CLOCK_EnableClock(ENET_CLOCK);
 		return 0;
 #endif
+#ifdef CONFIG_SOC_MIMX9352
+	case IMX_CCM_FLEXSPI_CLK:
+		CLOCK_EnableClock(kCLOCK_Flexspi1);
+		return 0;
+#endif
 	case IMX_CCM_ENET1G_CLK:
 		CLOCK_EnableClock(ENET1G_CLOCK);
 		return 0;
@@ -296,9 +301,13 @@ static int mcux_ccm_get_subsys_rate(const struct device *dev,
 
 #ifdef CONFIG_MEMC_MCUX_FLEXSPI
 	case IMX_CCM_FLEXSPI_CLK:
+		clock_root = kCLOCK_Root_Flexspi1;
+		break;
+#ifndef CONFIG_SOC_MIMX9352
 	case IMX_CCM_FLEXSPI2_CLK:
 		clock_root = kCLOCK_Root_Flexspi1 + instance;
 		break;
+#endif
 #endif
 #ifdef CONFIG_COUNTER_NXP_PIT
 	case IMX_CCM_PIT_CLK:
@@ -399,6 +408,9 @@ static int CCM_SET_FUNC_ATTR mcux_ccm_set_subsys_rate(const struct device *dev,
 		 * the FlexSPI itself must be managed within the function,
 		 * which is SOC specific.
 		 */
+		return flexspi_clock_set_freq(clock_name, clock_rate);
+#endif
+#if defined(CONFIG_SOC_MIMX9352) && defined(CONFIG_MEMC_MCUX_FLEXSPI)
 		return flexspi_clock_set_freq(clock_name, clock_rate);
 #endif
 
