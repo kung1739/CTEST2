@@ -1,0 +1,25 @@
+tests:
+  bluetooth.classic.gap.discovery.central:
+    extra_configs:
+      - CONFIG_TEST_GAP_CENTRAL=y
+    platform_allow:
+    - native_sim
+    integration_platforms:
+    - native_sim
+    tags:
+    - bluetooth
+    - gap
+    timeout: 120
+    harness: bluetooth
+  bluetooth.classic.gap.discovery.peripheral:
+    extra_configs:
+      - CONFIG_TEST_GAP_PERIPHERAL=y
+    platform_allow:
+    - native_sim
+    integration_platforms:
+    - native_sim
+    tags:
+    - bluetooth
+    - gap
+    timeout: 120
+    harness: bluetooth
