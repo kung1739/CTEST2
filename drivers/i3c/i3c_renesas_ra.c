@@ -231,6 +231,12 @@ static void i3c_renesas_ra_handle_address_phase(const struct device *dev,
 		goto add_phase_exit;
 	}
 
+	if (target == NULL) {
+		LOG_DBG("Failed to allocate I3C device descriptor");
+		ret = -ENOMEM;
+		goto add_phase_exit;
+	}
+
 	/* Update target descriptor */
 	target->dynamic_addr = dyn_addr;
 	target->bcr = daa_rx->bcr;
@@ -247,7 +253,7 @@ static void i3c_renesas_ra_handle_address_phase(const struct device *dev,
 	i3c_addr_slots_mark_i3c(&data->common.attached_dev.addr_slots, dyn_addr);
 
 	/* Mark the static address as free */
-	if ((target != NULL) && (target->static_addr != 0U) && (dyn_addr != target->static_addr)) {
+	if ((target->static_addr != 0U) && (dyn_addr != target->static_addr)) {
 		i3c_addr_slots_mark_free(&data->common.attached_dev.addr_slots,
 					 target->static_addr);
 	}
