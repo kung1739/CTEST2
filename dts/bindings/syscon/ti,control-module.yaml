@@ -1,0 +1,24 @@
+# Copyright (c) 2026 Texas Instruments
+# SPDX-License-Identifier: Apache-2.0
+
+description: TI-K3 device level control register module
+
+compatible: "ti,control-module"
+
+include: syscon.yaml
+
+properties:
+  ti,unlock-config:
+    type: array
+    description: |
+      Unlock configuration consisting of offset-value pairs. The format is:
+      <offset1 value1 offset2 value2 ...>
+
+      Each offset-value pair specifies a 32-bit value to be written to a 32-bit
+      register offset (relative to the base offset) for the purposes of
+      unlocking partition regions.
+
+      Example:
+        ti,unlock-config = <0x0000 0x123456   /* Write 0x123456 to offset 0x0 */
+                            0x0004 0x876543   /* Write 0x876543 to offset 0x4 */
+                            0x0008 0xDEADBE>; /* Write 0xDEADBE to offset 0x8 */
