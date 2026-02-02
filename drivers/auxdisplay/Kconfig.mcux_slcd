@@ -1,0 +1,33 @@
+# Copyright (c) 2026
+# SPDX-License-Identifier: Apache-2.0
+
+config AUXDISPLAY_MCUX_SLCD
+	bool "NXP MCUX SLCD 4-digit segment LCD"
+	default y
+	depends on DT_HAS_NXP_MCUX_SLCD_ENABLED
+	select PINCTRL
+
+if AUXDISPLAY_MCUX_SLCD
+
+choice
+	prompt "MCUX SLCD LCD design"
+	default AUXDISPLAY_MCUX_SLCD_LCD_S401M16KR
+
+config AUXDISPLAY_MCUX_SLCD_LCD_S401M16KR
+	bool "LCD-S401M16KR"
+
+endchoice
+
+config AUXDISPLAY_MCUX_SLCD_MAX_DIGITS
+	int "MCUX SLCD max digits"
+	default 4
+	range 1 4
+	range 4 4 if AUXDISPLAY_MCUX_SLCD_LCD_S401M16KR
+	help
+	  Compile-time size of the internal digit buffer for the MCUX SLCD auxdisplay
+	  driver.
+
+	  For LCD-S401M16KR the wiring and backend mapping are fixed to 4 digits, so
+	  this value is constrained to 4.
+
+endif # AUXDISPLAY_MCUX_SLCD

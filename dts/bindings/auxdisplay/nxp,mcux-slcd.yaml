@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  NXP MCUX Segment LCD (SLCD) controller used as a 4-digit 7-segment-style
+  auxiliary display.
+
+  This binding matches the 4-digit mapping described by slcd_design.txt:
+  4 COM (backplanes) and 8 D-lines (frontplanes), where each digit uses
+  two frontplane pins.
+
+compatible: "nxp,mcux-slcd"
+
+include:
+  - auxdisplay-device.yaml
+  - pinctrl-device.yaml
+
+properties:
+  reg:
+    required: true
+
+  interrupts:
+    required: true
+
+  clocks:
+    required: true
+
+  com-pins:
+    type: uint8-array
+    required: true
+    description: LCD pin indices for COM0..COM7 (backplanes).
+
+  d-pins:
+    type: uint8-array
+    required: true
+    description: LCD pin indices for D0..D62 (frontplanes).
+
+  clk-cfg-src:
+    type: string
+    required: true
+    description: |
+      clk src selection:
+        - SLCD_CLK_ERCLK32K
+        - SLCD_CLK_MCGIRCLK
+        - SLCD_CLK_OSCERCLK
+    enum:
+      - "SLCD_CLK_ERCLK32K"
+      - "SLCD_CLK_MCGIRCLK"
+      - "SLCD_CLK_OSCERCLK"
+
+  clk-cfg-div:
+    type: int
+    required: true
+    description: |
+      LCD clock divider
+    enum: [1, 64, 256, 512]
+
+  clk-cfg-prescaler:
+    type: int
+    enum: [0, 1, 2, 3, 4, 5, 6, 7]
+    default: 0
+    description: |
+      LCD clock prescaler 0-7
+
+  clk-cfg-fastrate:
+    type: boolean
+    description: |
+      LCD fastrate enable
+
+  slcd-duty-cycle:
+    type: string
+    required: true
+    description: |
+      slcd duty cycle:
+        - kSLCD_1Div1DutyCycle
+        - kSLCD_1Div2DutyCycle
+        - kSLCD_1Div3DutyCycle
+        - kSLCD_1Div4DutyCycle
+        - kSLCD_1Div5DutyCycle
+        - kSLCD_1Div6DutyCycle
+        - kSLCD_1Div7DutyCycle
+        - kSLCD_1Div8DutyCycle
+    enum:
+      - "kSLCD_1Div1DutyCycle"
+      - "kSLCD_1Div2DutyCycle"
+      - "kSLCD_1Div3DutyCycle"
+      - "kSLCD_1Div4DutyCycle"
+      - "kSLCD_1Div5DutyCycle"
+      - "kSLCD_1Div6DutyCycle"
+      - "kSLCD_1Div7DutyCycle"
+      - "kSLCD_1Div8DutyCycle"
+
+  load-adjust-mode:
+    type: string
+    required: true
+    description: |
+      LCD glass capacitance or
+      configure the LCD charge pump clock source:
+        - kSLCD_LowLoadOrFastestClkSrc
+        - kSLCD_LowLoadOrIntermediateClkSrc
+        - kSLCD_HighLoadOrIntermediateClkSrc
+        - kSLCD_HighLoadOrSlowestClkSrc
+    enum:
+      - "kSLCD_LowLoadOrFastestClkSrc"
+      - "kSLCD_LowLoadOrIntermediateClkSrc"
+      - "kSLCD_HighLoadOrIntermediateClkSrc"
+      - "kSLCD_HighLoadOrSlowestClkSrc"
