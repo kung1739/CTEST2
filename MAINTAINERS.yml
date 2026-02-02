@@ -2782,6 +2782,7 @@ Filesystems:
     - Laczen
     - nashif
     - rghaddab
+    - LingaoM
   files:
     - include/zephyr/fs/
     - samples/subsys/fs/
