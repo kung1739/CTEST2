@@ -6,6 +6,7 @@
  */
 
 #include <arm/armv7-m.dtsi>
+#define PSOC6_02_DEFAULT_IRQ_PRIORITY 6
 #include "../psoc6_02/psoc6_02.124-bga.dtsi"
 
 &nvic {
