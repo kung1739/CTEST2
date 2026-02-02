@@ -733,6 +733,13 @@ Video
 * The :dtcompatible:`ovti,ov2640` reset pin handling has been corrected, resulting in an inverted
   active level compared to before, to match the active level expected by the sensor.
 
+WiFi
+====
+
+* A new :dtcompatible:`espressif,esp-hosted-legacy` compatible has been added for boards running
+  legacy (<= v0.0.5) ESP-Hosted firmware. Boards running the latest firmware should continue to
+  use :dtcompatible:`espressif,esp-hosted`.
+
 .. zephyr-keep-sorted-stop
 
 Bluetooth

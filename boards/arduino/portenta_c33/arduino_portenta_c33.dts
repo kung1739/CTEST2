@@ -163,7 +163,7 @@
 
 	esp_hosted@1 {
 		status = "okay";
-		compatible = "espressif,esp-hosted";
+		compatible = "espressif,esp-hosted-legacy";
 		reg = <0x1>;
 		spi-max-frequency = <DT_FREQ_M(5)>;
 		reset-gpios = <&ioport8 4 GPIO_ACTIVE_HIGH>;
