@@ -174,6 +174,10 @@ New APIs and options
   * :kconfig:option:`SSD1325_DEFAULT_CONTRAST`
   * :kconfig:option:`SSD1325_CONV_BUFFER_LINES`
 
+* CPUFreq
+
+  * :kconfig:option:`CONFIG_CPU_FREQ_POLICY_PRESSURE`
+
 * Ethernet
 
   * Driver MAC address configuration with support for NVMEM cell.
@@ -348,6 +352,7 @@ New Samples
 ***********
 
 * :zephyr:code-sample:`ble_peripheral_ans`
+* :zephyr:code-sample:`cpu_freq_pressure`
 
 ..
   Same as above, this will also be recomputed at the time of the release.
