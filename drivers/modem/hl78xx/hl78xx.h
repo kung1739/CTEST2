@@ -54,7 +54,11 @@
 #define ADDRESS_FAMILY_IPV4V6     "IPV4V6"
 #define MDM_HL78XX_SOCKET_AF_IPV4 0
 #define MDM_HL78XX_SOCKET_AF_IPV6 1
-#if defined(CONFIG_MODEM_HL78XX_ADDRESS_FAMILY_IPV4V6)
+#if defined(CONFIG_MODEM_HL78XX_ADDRESS_FAMILY_IP)
+#define MODEM_HL78XX_ADDRESS_FAMILY ADDRESS_FAMILY_IP
+#define MODEM_HL78XX_ADDRESS_FAMILY_FORMAT "###.###.###.###"
+#define MODEM_HL78XX_ADDRESS_FAMILY_FORMAT_LEN sizeof(MODEM_HL78XX_ADDRESS_FAMILY_FORMAT)
+#elif defined(CONFIG_MODEM_HL78XX_ADDRESS_FAMILY_IPV4V6)
 #define MODEM_HL78XX_ADDRESS_FAMILY        ADDRESS_FAMILY_IPV4V6
 #define MODEM_HL78XX_ADDRESS_FAMILY_FORMAT "####:####:####:####:####:####:####:####"
 #define MODEM_HL78XX_ADDRESS_FAMILY_FORMAT_LEN                                                     \
@@ -174,6 +178,9 @@ enum hl78xx_event {
 	/* Modem unexpected restart event */
 	MODEM_HL78XX_EVENT_MDM_RESTART,
 	MODEM_HL78XX_EVENT_SOCKET_READY,
+#ifdef CONFIG_MODEM_HL78XX_RAT_NBNTN
+	MODEM_HL78XX_EVENT_NTN_POSREQ,
+#endif /* CONFIG_MODEM_HL78XX_RAT_NBNTN */
 #ifdef CONFIG_MODEM_HL78XX_AIRVANTAGE
 
 	/* WDSI FOTA events */
@@ -295,6 +302,14 @@ struct hl78xx_network_operator {
 	char operator[MDM_MODEL_LENGTH];
 	uint8_t format;
 };
+#ifdef CONFIG_MODEM_HL78XX_RAT_NBNTN
+
+struct ntn_rat_state {
+	char pos_mode[8];
+	bool is_dynamic;
+};
+
+#endif /* CONFIG_MODEM_HL78XX_RAT_NBNTN */
 
 struct hl78xx_modem_boot_status {
 	bool is_booted_previously;
@@ -354,6 +369,9 @@ struct modem_status {
 #ifdef CONFIG_MODEM_HL78XX_AIRVANTAGE
 	struct hl78xx_wdsi_status wdsi;
 #endif /* CONFIG_MODEM_HL78XX_AIRVANTAGE */
+#ifdef CONFIG_MODEM_HL78XX_RAT_NBNTN
+	struct ntn_rat_state ntn_rat;
+#endif /* CONFIG_MODEM_HL78XX_RAT_NBNTN */
 	struct hl78xx_modem_uart_status uart;
 };
 
