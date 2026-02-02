@@ -39,5 +39,7 @@ void soc_early_init_hook(void)
 	sys_mm_drv_ti_rat_init(am6x_region_config, ADDR_TRANSLATE_RAT_BASE_ADDR,
 			       ARRAY_SIZE(am6x_region_config));
 
+#if DT_HAS_COMPAT_STATUS_OKAY(ti_control_module)
 	k3_unlock_all_ctrl_partitions();
+#endif
 }

@@ -51,5 +51,7 @@ int z_soc_irq_is_enabled(unsigned int irq)
 
 void soc_early_init_hook(void)
 {
+#if DT_HAS_COMPAT_STATUS_OKAY(ti_control_module)
 	k3_unlock_all_ctrl_partitions();
+#endif
 }
