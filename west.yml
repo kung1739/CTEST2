@@ -23,6 +23,8 @@ manifest:
       url-base: https://github.com/zephyrproject-rtos
     - name: babblesim
       url-base: https://github.com/BabbleSim
+    - name: mcu-tools
+      url-base: https://github.com/mcu-tools/
 
   group-filter: [-babblesim, -optional, -testing]
 
@@ -326,7 +328,8 @@ manifest:
       groups:
         - crypto
     - name: mcuboot
-      revision: cb6e4ceaacd4dfe1e3cdeb92c7f5680f62967837
+      revision: pull/2617/head
+      remote: mcu-tools
       path: bootloader/mcuboot
       groups:
         - bootloader
