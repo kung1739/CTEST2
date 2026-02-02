@@ -1,4 +1,5 @@
 # Copyright (c) 2022-2026 Nordic Semiconductor
+# Copyright (c) 2026 Jamie McCrae
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -25,5 +26,33 @@ if(SB_CONFIG_BOOTLOADER_MCUBOOT)
       SOURCE_APP ${DEFAULT_IMAGE}
       SNIPPET slot1-partition
     )
+  endif()
+
+  if(SB_CONFIG_STAGE1_BOOTLOADER_MCUBOOT)
+    get_target_property(mcuboot_files ${image} IMAGE_CONF_SCRIPT)
+
+#TODO: Replace with dedicated file
+list(APPEND mcuboot_files "${CMAKE_SOURCE_DIR}/image_configurations/MAIN_image_default.cmake")
+
+    set_target_properties(${image} PROPERTIES IMAGE_CONF_SCRIPT "${mcuboot_files}")
+
+    ExternalZephyrProject_Add(
+      APPLICATION mcuboot_stage1
+      SOURCE_DIR ${ZEPHYR_MCUBOOT_MODULE_DIR}/boot/zephyr/
+    )
+
+    sysbuild_add_dependencies(CONFIGURE ${image} mcuboot_stage1)
+    sysbuild_add_dependencies(FLASH ${image} mcuboot_stage1)
+
+    set_target_properties(mcuboot_stage1 PROPERTIES MCUBOOT_FOOTER_UPDATE_IMAGES ${image})
+    set_config_bool(mcuboot_stage1 CONFIG_BOOT_DIRECT_XIP y)
+
+    if(SB_CONFIG_STAGE1_MCUBOOT_DIRECT_XIP_GENERATE_VARIANT)
+      ExternalZephyrVariantProject_Add(
+        APPLICATION ${image}_slot3_variant
+        SOURCE_APP ${image}
+        SNIPPET slot3-partition
+      )
+    endif()
   endif()
 endif()
